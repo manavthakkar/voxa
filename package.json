@@ -5,12 +5,13 @@
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voxa",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64" },
+  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64", "dist:linux": "electron-builder --linux AppImage --x64" },
   "build": {
     "appId": "app.voxa.dictation",
     "productName": "Voxa",
-    "files": ["main.js", "preload.js", "index.html", "tray.png", "package.json"],
+    "files": ["main.js", "preload.js", "index.html", "pill.html", "tray.png", "package.json"],
     "directories": { "buildResources": "build", "output": "dist" },
+    "linux": { "target": "AppImage", "icon": "build/icon.png", "category": "Utility" },
     "win": { "target": "nsis", "icon": "build/icon.ico", "signAndEditExecutable": false },
     "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
   },

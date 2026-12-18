@@ -1,7 +1,7 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, clipboard, screen } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
-let win, tray, quitting = false;
+let win, tray, pill, quitting = false;
 const procs = new Map(); let pid = 0;
 
 function show() { if (!win) return; win.show(); win.focus(); }
@@ -23,6 +23,15 @@ app.whenReady().then(() => {
     { label: 'Quit', click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on('click', show);
+  if (process.platform === 'linux') {
+    // recording pill at the bottom of the screen (Windows draws its own from PowerShell)
+    pill = new BrowserWindow({ width: 152, height: 42, frame: false, transparent: true, resizable: false, movable: false, focusable: false,
+      alwaysOnTop: true, skipTaskbar: true, show: false, hasShadow: false, type: 'notification',
+      webPreferences: { nodeIntegration: true, contextIsolation: false } });
+    pill.setIgnoreMouseEvents(true);
+    pill.setAlwaysOnTop(true, 'screen-saver');
+    pill.loadFile(path.join(__dirname, 'pill.html'));
+  }
 });
 
 app.on('before-quit', () => { quitting = true; for (const p of procs.values()) { try { p.kill(); } catch {} } });
@@ -37,6 +46,18 @@ ipcMain.handle('fs.rm', async (_, p, o) => { await fs.promises.rm(norm(p), { for
 ipcMain.handle('os.platform', () => process.platform === 'win32' ? 'win32' : process.platform);
 ipcMain.handle('os.homedir', () => os.homedir());
 ipcMain.handle('shell.openPath', async (_, p) => { const r = await shell.openPath(norm(p)); if (r) throw new Error(r); return true; });
+ipcMain.handle('clip.read', (_, type) => clipboard.readText(type === 'selection' ? 'selection' : 'clipboard'));
+// also set the primary selection: some terminals paste that on Shift+Insert
+ipcMain.handle('clip.write', (_, t) => { clipboard.writeText(t); if (process.platform === 'linux') clipboard.writeText(t, 'selection'); return true; });
+ipcMain.handle('pill', (_, s) => {
+  if (!pill || pill.isDestroyed()) return true;
+  pill.webContents.send('state', s);
+  if (s === 'idle') { pill.hide(); return true; }
+  const a = screen.getPrimaryDisplay().workArea;
+  pill.setPosition(Math.round(a.x + (a.width - 152) / 2), a.y + a.height - 42 - 28);
+  if (!pill.isVisible()) pill.showInactive();
+  return true;
+});
 ipcMain.handle('win.show', () => { show(); return true; });
 ipcMain.handle('exec', (_, cmd, o) => new Promise(res => {
   cp.exec(cmd, { timeout: (o && o.timeout) || 60000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {

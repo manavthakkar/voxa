@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Voxa pill</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block;width:152px;height:42px}</style>
+</head><body><canvas id="c"></canvas>
+<script>
+// Linux version of the Windows overlay pill: pink bars while recording (live mic level), gray pulse while transcribing.
+const {ipcRenderer}=require('electron');
+const cv=document.getElementById('c'),g=cv.getContext('2d'),n=9,lv=new Array(n).fill(0);
+let mode='idle',mic=null,t=0;
+async function openMic(){try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=512;ac.createMediaStreamSource(s).connect(an);
+  mic={s,ac,an,buf:new Uint8Array(an.fftSize)};if(mode!=='rec')closeMic()}catch(e){console.warn(e)}}
+function closeMic(){if(!mic)return;mic.s.getTracks().forEach(x=>x.stop());mic.ac.close();mic=null}
+ipcRenderer.on('state',(_,s)=>{mode=s;if(s==='rec'&&!mic)openMic();if(s!=='rec')closeMic();if(s==='idle')lv.fill(0)});
+function draw(){const d=devicePixelRatio||1;cv.width=152*d;cv.height=42*d;g.scale(d,d);
+ g.fillStyle='#111110';g.beginPath();g.roundRect(0,0,152,42,21);g.fill();
+ g.fillStyle='#ff2e93';g.beginPath();g.arc(25,21,13,0,7);g.fill();
+ g.lineCap='round';g.strokeStyle='#111110';g.lineWidth=2.6;
+ [4,8,11,7,3].forEach((h,i)=>{const x=18+i*3.5;g.beginPath();g.moveTo(x,21-h);g.lineTo(x,21+h);g.stroke()});
+ g.strokeStyle=mode==='rec'?'#ff2e93':'#969691';g.lineWidth=5;
+ lv.forEach((v,i)=>{const x=58+i*10,h=2+v*14;g.beginPath();g.moveTo(x,21-h);g.lineTo(x,21+h);g.stroke()})}
+setInterval(()=>{if(mode==='idle')return;t++;let v;
+ if(mode==='rec'&&mic){mic.an.getByteTimeDomainData(mic.buf);let p=0;for(const x of mic.buf)p=Math.max(p,Math.abs(x-128)/128);v=Math.min(1,Math.sqrt(p)*1.5)}
+ else v=mode==='rec'?.05+.12*Math.abs(Math.sin(t*.35)):.12+.1*Math.sin(t*.3);
+ lv.shift();lv.push(v);draw()},33);
+draw();
+</script></body></html>

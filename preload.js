@@ -22,6 +22,8 @@ const desktop = {
         stdin: { write: async d => inv('proc.write', await pend, d) }, on: (ev, f) => h[ev] && h[ev].push(f), kill: async () => inv('proc.kill', await pend) }; }
   },
   os: { platform: () => inv('os.platform'), homedir: () => inv('os.homedir') },
+  clipboard: { readText: t => inv('clip.read', t), writeText: t => inv('clip.write', t) },
+  pill: s => inv('pill', s),
   shell: { openPath: p => inv('shell.openPath', p) },
   permissions: { state: async k => (k ? 'denied' : { 'full-access': 'granted' }), request: noop, manage: noop },
   window: { show: () => inv('win.show'), setOptions: noop },
